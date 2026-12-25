@@ -69,6 +69,7 @@
     <Compile Include="Infrastructure\NativeMethods.cs" />
     <Compile Include="Infrastructure\CenteredUniformGrid.cs" />
     <Compile Include="Services\AcrylicBackdropService.cs" />
+    <Compile Include="Services\AppWatchdog.cs" />
     <Compile Include="Services\IconService.cs" />
     <Compile Include="Services\ScreenService.cs" />
     <Compile Include="ViewModels\ObservableObject.cs" />

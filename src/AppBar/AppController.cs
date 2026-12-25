@@ -75,6 +75,8 @@ namespace AppBar
             try
             {
                 SystemEvents.DisplaySettingsChanged += SystemEvents_DisplaySettingsChanged;
+                SystemEvents.PowerModeChanged += SystemEvents_PowerModeChanged;
+                SystemEvents.SessionSwitch += SystemEvents_SessionSwitch;
             }
             catch (InvalidOperationException)
             {
@@ -404,6 +406,7 @@ namespace AppBar
 
         public void ExitApplication()
         {
+            WriteDiagnostic("exit-requested", string.Empty);
             SaveState(false);
             Dispose();
             _application.Shutdown(0);
@@ -414,6 +417,8 @@ namespace AppBar
             try
             {
                 SystemEvents.DisplaySettingsChanged -= SystemEvents_DisplaySettingsChanged;
+                SystemEvents.PowerModeChanged -= SystemEvents_PowerModeChanged;
+                SystemEvents.SessionSwitch -= SystemEvents_SessionSwitch;
             }
             catch (InvalidOperationException)
             {
@@ -428,6 +433,50 @@ namespace AppBar
             {
                 _bubble.Close();
             }
+        }
+
+        public void RecordWatchdogProcessLaunched(int processId)
+        {
+            WriteDiagnostic("watchdog-process-launched", "pid=" + processId.ToString());
+        }
+
+        public void RecordWatchdogStartFailed(string message)
+        {
+            WriteDiagnostic("watchdog-start-failed", message ?? string.Empty);
+        }
+
+        private void SystemEvents_PowerModeChanged(object sender, PowerModeChangedEventArgs e)
+        {
+            if (e.Mode != PowerModes.Resume)
+            {
+                return;
+            }
+
+            WriteDiagnostic("power-resume", string.Empty);
+            DispatchEnsureBubbleVisible();
+        }
+
+        private void SystemEvents_SessionSwitch(object sender, SessionSwitchEventArgs e)
+        {
+            if (e.Reason != SessionSwitchReason.SessionUnlock)
+            {
+                return;
+            }
+
+            WriteDiagnostic("session-unlock", string.Empty);
+            DispatchEnsureBubbleVisible();
+        }
+
+        private void DispatchEnsureBubbleVisible()
+        {
+            if (_application == null)
+            {
+                return;
+            }
+
+            _application.Dispatcher.BeginInvoke(
+                new Action(EnsureBubbleVisible),
+                DispatcherPriority.Background);
         }
 
         private void ApplyInitialBubblePosition()
