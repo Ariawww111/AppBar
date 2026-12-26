@@ -36,6 +36,7 @@ namespace AppBar.Tests
             Run("missing applications fail without throwing", TestMissingLaunch);
             Run("an existing application can be launched", TestExistingLaunch);
             Run("startup registration can be enabled and disabled", TestStartupToggle);
+            Run("scheduled task store registers and removes a user task", TestScheduledTaskStore);
 
             Console.WriteLine();
             Console.WriteLine("Passed: " + _passed + ", Failed: " + _failed);
@@ -336,15 +337,37 @@ namespace AppBar.Tests
         {
             FakeRegistryValueStore registry = new FakeRegistryValueStore();
             FakeStartupShortcutStore shortcut = new FakeStartupShortcutStore();
+            FakeStartupTaskStore taskStore = new FakeStartupTaskStore();
             string executable = Path.Combine(Path.GetTempPath(), "AppBar.Startup.Test.exe");
-            StartupService service = new StartupService(executable, registry, shortcut);
+            StartupService service = new StartupService(executable, registry, shortcut, taskStore);
             service.SetEnabled(true);
             AssertTrue(service.IsEnabled(), "startup enabled");
             AssertEqual("\"" + executable + "\"", registry.StoredValue, "startup command");
             AssertEqual(executable, shortcut.ExecutablePath, "startup shortcut target");
+            AssertEqual(executable, taskStore.ExecutablePath, "startup task target");
             service.SetEnabled(false);
             AssertFalse(service.IsEnabled(), "startup disabled");
             AssertTrue(shortcut.ExecutablePath == null, "startup shortcut removed");
+            AssertTrue(taskStore.ExecutablePath == null, "startup task removed");
+        }
+
+        private static void TestScheduledTaskStore()
+        {
+            string taskName = "AppBar_Test_" + Guid.NewGuid().ToString("N");
+            string executable = Path.Combine(Environment.SystemDirectory, "cmd.exe");
+            StartupScheduledTaskStore store = new StartupScheduledTaskStore(taskName);
+            try
+            {
+                AssertFalse(store.IsCurrent(executable), "task does not exist initially");
+                store.SetCurrent(executable);
+                AssertTrue(store.IsCurrent(executable), "task matches registered executable");
+                store.Remove();
+                AssertFalse(store.IsCurrent(executable), "task removed cleanly");
+            }
+            finally
+            {
+                store.Remove();
+            }
         }
 
         private static void CreateShortcut(
@@ -518,6 +541,29 @@ namespace AppBar.Tests
         }
 
         private sealed class FakeStartupShortcutStore : IStartupShortcutStore
+        {
+            public string ExecutablePath { get; private set; }
+
+            public bool IsCurrent(string executablePath)
+            {
+                return string.Equals(
+                    ExecutablePath,
+                    executablePath,
+                    StringComparison.OrdinalIgnoreCase);
+            }
+
+            public void SetCurrent(string executablePath)
+            {
+                ExecutablePath = executablePath;
+            }
+
+            public void Remove()
+            {
+                ExecutablePath = null;
+            }
+        }
+
+        private sealed class FakeStartupTaskStore : IStartupTaskStore
         {
             public string ExecutablePath { get; private set; }
 

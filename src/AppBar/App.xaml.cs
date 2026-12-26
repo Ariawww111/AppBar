@@ -13,8 +13,11 @@ namespace AppBar
     {
         private const string WatchdogArgument = "--watchdog";
         private const string WatchdogMutexName = @"Local\AppBar.Watchdog.8D52094B";
+        private const string EnsureVisibleEventName = @"Local\AppBar.EnsureVisible.8D52094B";
         private Mutex _singleInstanceMutex;
         private bool _ownsMutex;
+        private EventWaitHandle _ensureVisibleEvent;
+        private RegisteredWaitHandle _ensureVisibleWaitHandle;
         private Mutex _watchdogMutex;
         private bool _ownsWatchdogMutex;
         private AppWatchdog _watchdog;
@@ -35,6 +38,7 @@ namespace AppBar
             _ownsMutex = createdNew;
             if (!createdNew)
             {
+                SignalExistingInstance();
                 Shutdown(0);
                 return;
             }
@@ -45,6 +49,7 @@ namespace AppBar
             {
                 _controller = new AppController(this);
                 _controller.Start();
+                StartEnsureVisibleListener();
                 StartWatchdogProcess();
             }
             catch (Exception ex)
@@ -60,6 +65,18 @@ namespace AppBar
 
         protected override void OnExit(ExitEventArgs e)
         {
+            if (_ensureVisibleWaitHandle != null)
+            {
+                _ensureVisibleWaitHandle.Unregister(null);
+                _ensureVisibleWaitHandle = null;
+            }
+
+            if (_ensureVisibleEvent != null)
+            {
+                _ensureVisibleEvent.Dispose();
+                _ensureVisibleEvent = null;
+            }
+
             if (_watchdog != null)
             {
                 _watchdog.Dispose();
@@ -202,6 +219,50 @@ namespace AppBar
             catch (UnauthorizedAccessException)
             {
                 return true;
+            }
+        }
+
+        private void StartEnsureVisibleListener()
+        {
+            try
+            {
+                _ensureVisibleEvent = new EventWaitHandle(
+                    false,
+                    EventResetMode.AutoReset,
+                    EnsureVisibleEventName);
+                _ensureVisibleWaitHandle = ThreadPool.RegisterWaitForSingleObject(
+                    _ensureVisibleEvent,
+                    OnEnsureVisibleSignaled,
+                    null,
+                    -1,
+                    false);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        private void OnEnsureVisibleSignaled(object state, bool timedOut)
+        {
+            if (timedOut || _controller == null)
+            {
+                return;
+            }
+
+            _controller.HandleExternalWakeSignal();
+        }
+
+        private static void SignalExistingInstance()
+        {
+            try
+            {
+                using (EventWaitHandle existing = EventWaitHandle.OpenExisting(EnsureVisibleEventName))
+                {
+                    existing.Set();
+                }
+            }
+            catch (Exception)
+            {
             }
         }
 

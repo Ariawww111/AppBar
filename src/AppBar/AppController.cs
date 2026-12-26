@@ -445,6 +445,12 @@ namespace AppBar
             WriteDiagnostic("watchdog-start-failed", message ?? string.Empty);
         }
 
+        public void HandleExternalWakeSignal()
+        {
+            WriteDiagnostic("external-wake", string.Empty);
+            DispatchEnsureBubbleVisible();
+        }
+
         private void SystemEvents_PowerModeChanged(object sender, PowerModeChangedEventArgs e)
         {
             if (e.Mode != PowerModes.Resume)
@@ -606,6 +612,13 @@ namespace AppBar
             {
                 return;
             }
+
+            if (!_bubble.IsVisible)
+            {
+                _bubble.Show();
+            }
+
+            _bubble.Topmost = true;
 
             IntPtr handle = ScreenService.GetHandle(_bubble);
             NativeMethods.RECT current = _screenService.GetWindowBounds(handle);
