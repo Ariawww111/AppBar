@@ -345,6 +345,9 @@ namespace AppBar.Tests
             AssertEqual("\"" + executable + "\"", registry.StoredValue, "startup command");
             AssertEqual(executable, shortcut.ExecutablePath, "startup shortcut target");
             AssertEqual(executable, taskStore.ExecutablePath, "startup task target");
+            AssertEqual(1, taskStore.SetCallCount, "task registered once");
+            service.SetEnabled(true);
+            AssertEqual(1, taskStore.SetCallCount, "task update skipped when already current");
             service.SetEnabled(false);
             AssertFalse(service.IsEnabled(), "startup disabled");
             AssertTrue(shortcut.ExecutablePath == null, "startup shortcut removed");
@@ -566,6 +569,7 @@ namespace AppBar.Tests
         private sealed class FakeStartupTaskStore : IStartupTaskStore
         {
             public string ExecutablePath { get; private set; }
+            public int SetCallCount { get; private set; }
 
             public bool IsCurrent(string executablePath)
             {
@@ -577,6 +581,7 @@ namespace AppBar.Tests
 
             public void SetCurrent(string executablePath)
             {
+                SetCallCount++;
                 ExecutablePath = executablePath;
             }
 

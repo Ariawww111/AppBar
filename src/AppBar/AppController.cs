@@ -572,7 +572,7 @@ namespace AppBar
                 }
                 catch (Exception ex)
                 {
-                    ShowError("无法更新开机启动快捷方式：" + ex.Message);
+                    WriteDiagnostic("startup-sync-failed", ex.Message);
                 }
 
                 return;
@@ -584,6 +584,7 @@ namespace AppBar
             }
             catch (Exception ex)
             {
+                WriteDiagnostic("startup-enable-failed", ex.Message);
                 ShowError("无法启用开机启动：" + ex.Message);
             }
             finally

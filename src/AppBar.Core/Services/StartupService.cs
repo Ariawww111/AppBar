@@ -63,9 +63,19 @@ namespace AppBar.Core.Services
         {
             if (enabled)
             {
-                _registry.SetValue(RunKeyPath, ValueName, BuildCommand());
-                _shortcut.SetCurrent(_executablePath);
-                if (_taskStore != null)
+                string expectedCommand = BuildCommand();
+                string currentCommand = _registry.GetValue(RunKeyPath, ValueName);
+                if (!string.Equals(currentCommand, expectedCommand, StringComparison.OrdinalIgnoreCase))
+                {
+                    _registry.SetValue(RunKeyPath, ValueName, expectedCommand);
+                }
+
+                if (!_shortcut.IsCurrent(_executablePath))
+                {
+                    _shortcut.SetCurrent(_executablePath);
+                }
+
+                if (_taskStore != null && !_taskStore.IsCurrent(_executablePath))
                 {
                     _taskStore.SetCurrent(_executablePath);
                 }
